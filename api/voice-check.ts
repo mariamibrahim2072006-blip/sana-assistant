@@ -14,6 +14,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
+  // ?order=le tests the other byte order for the TTS audio.
+  if (req.query.order === 'le' || req.query.order === 'be') process.env.GEMINI_TTS_BYTE_ORDER = String(req.query.order);
+
   const text = String(req.query.text ?? 'أهلا يا قمر، أنا سند. جربت أتكلم وأنا معاكي.').slice(0, 400);
   const language = /[\u0600-\u06ff]/.test(text) ? 'ar' : 'en';
   const started = Date.now();

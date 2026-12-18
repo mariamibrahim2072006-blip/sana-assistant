@@ -68,7 +68,12 @@ async function geminiTts(text: string, language: 'ar' | 'en'): Promise<Buffer> {
       }
       const pcm = Buffer.from(part.inlineData.data, 'base64');
       const rate = rateFromMimeType(part.inlineData.mimeType);
-      return rate === 24000 ? pcm : resampleTo24k(pcm, rate);
+      // Gemini labels the audio L16, which is big-endian 16-bit PCM. Reading
+      // it as little-endian turns speech into static, so the bytes are swapped
+      // into the order the encoder expects.
+      const order = process.env.GEMINI_TTS_BYTE_ORDER ?? 'be';
+      const swapped = order === 'be' ? swapBytes(pcm) : pcm;
+      return rate === 24000 ? swapped : resampleTo24k(swapped, rate);
     } catch (error) {
       lastError = error;
     }
@@ -168,6 +173,16 @@ async function edgeTts(text: string, language: 'ar' | 'en'): Promise<Buffer> {
 
   if (!pcm.length) throw new Error('Edge TTS returned no audio.');
   return pcm;
+}
+
+function swapBytes(buffer: Buffer): Buffer {
+  const out = Buffer.from(buffer);
+  for (let i = 0; i + 1 < out.length; i += 2) {
+    const first = out[i];
+    out[i] = out[i + 1];
+    out[i + 1] = first;
+  }
+  return out;
 }
 
 function escapeXml(text: string): string {
