@@ -9,7 +9,7 @@ import {
   handleFiles,
   handleMessages,
   handleThreads,
-} from '../agent/http';
+} from '../agent/http.js';
 
 // Local development server. It exposes exactly the same /api routes that
 // Vercel creates from the files in api/, so what you test here is what runs

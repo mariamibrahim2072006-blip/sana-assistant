@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { Pool } from 'pg';
-import { SCHEMA_SQL } from './schema';
+import { SCHEMA_SQL } from './schema.js';
 
 // One shared connection pool for the whole process.
 // On Vercel every serverless instance makes its own small pool,

@@ -1,7 +1,7 @@
-import { callGemini, textOf, type Content, type Part } from './gemini';
-import { buildSystemPrompt, keywordsFrom } from './prompt';
-import { runTool, toolDeclarations, type ToolContext } from './tools';
-import * as store from './store';
+import { callGemini, textOf, type Content, type Part } from './gemini.js';
+import { buildSystemPrompt, keywordsFrom } from './prompt.js';
+import { runTool, toolDeclarations, type ToolContext } from './tools.js';
+import * as store from './store.js';
 
 // How many model turns one reply may take. Each turn can call tools;
 // the loop stops when the model answers with text instead of a tool call.

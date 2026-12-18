@@ -1,4 +1,4 @@
-import type { Memory, Reminder } from './store';
+import type { Memory, Reminder } from './store.js';
 
 // The system prompt is built fresh on every turn. That is how the assistant
 // "remembers": recent facts, facts that match the new message, and open

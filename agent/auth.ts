@@ -1,5 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
-import { sql } from '../db/client';
+import { sql } from '../db/client.js';
 
 // Passwords are stored as "salt:hash" using scrypt from Node's own crypto.
 // No extra dependency, and the hash can never be reversed into the password.

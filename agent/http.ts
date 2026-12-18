@@ -1,5 +1,5 @@
-import { runTurn } from './agent';
-import { ensureSchema } from '../db/client';
+import { runTurn } from './agent.js';
+import { ensureSchema } from '../db/client.js';
 import {
   checkPassword,
   clearCookie,
@@ -9,8 +9,8 @@ import {
   sessionCookie,
   userFromToken,
   type SessionUser,
-} from './auth';
-import * as store from './store';
+} from './auth.js';
+import * as store from './store.js';
 
 // These handlers are plain functions so the same code runs in two places:
 //  - locally, inside the Express server in server/index.ts

@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import { pool } from './client';
-import { SCHEMA_SQL } from './schema';
+import { pool } from './client.js';
+import { SCHEMA_SQL } from './schema.js';
 
 // Creates the tables. Safe to run more than once.
 async function main() {

@@ -1,5 +1,5 @@
-import type { FunctionDeclaration } from './gemini';
-import * as store from './store';
+import type { FunctionDeclaration } from './gemini.js';
+import * as store from './store.js';
 
 // ---------------------------------------------------------------------------
 // The tools the model can call. Each one is a normal TypeScript function plus

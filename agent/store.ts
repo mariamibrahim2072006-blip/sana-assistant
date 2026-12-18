@@ -1,4 +1,4 @@
-import { sql } from '../db/client';
+import { sql } from '../db/client.js';
 
 // Every database query the app needs, in one place.
 // Each function takes the user id so one person can never read another
