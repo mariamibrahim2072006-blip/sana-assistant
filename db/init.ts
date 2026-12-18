@@ -1,15 +1,10 @@
 import 'dotenv/config';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import { pool } from './client';
+import { SCHEMA_SQL } from './schema';
 
-// Creates the tables in db/schema.sql. Safe to run more than once.
-const here = dirname(fileURLToPath(import.meta.url));
-
+// Creates the tables. Safe to run more than once.
 async function main() {
-  const schema = readFileSync(join(here, 'schema.sql'), 'utf8');
-  await pool.query(schema);
+  await pool.query(SCHEMA_SQL);
   console.log('Database tables are ready.');
   await pool.end();
 }

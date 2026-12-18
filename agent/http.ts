@@ -1,4 +1,5 @@
 import { runTurn } from './agent';
+import { ensureSchema } from '../db/client';
 import {
   checkPassword,
   clearCookie,
@@ -42,6 +43,7 @@ function cookieToken(req: Req): string | undefined {
 }
 
 async function currentUser(req: Req): Promise<SessionUser | null> {
+  await ensureSchema();
   const user = await userFromToken(cookieToken(req));
   if (user) await store.touchUser(user.id);
   return user;
@@ -67,6 +69,7 @@ function str(value: unknown): string {
 
 export async function handleAuth(req: Req, res: Res) {
   try {
+    await ensureSchema();
     if (req.method === 'GET') {
       const user = await currentUser(req);
       res.status(200).json({ user });
@@ -150,6 +153,7 @@ export async function handleAuth(req: Req, res: Res) {
 
 export async function handleThreads(req: Req, res: Res) {
   try {
+    await ensureSchema();
     const user = await currentUser(req);
     if (!user) return bad(res, 401, 'Please sign in.');
 
@@ -184,6 +188,7 @@ export async function handleThreads(req: Req, res: Res) {
 
 export async function handleMessages(req: Req, res: Res) {
   try {
+    await ensureSchema();
     const user = await currentUser(req);
     if (!user) return bad(res, 401, 'Please sign in.');
 
@@ -208,6 +213,7 @@ export async function handleMessages(req: Req, res: Res) {
 
 export async function handleChat(req: Req, res: Res) {
   try {
+    await ensureSchema();
     const user = await currentUser(req);
     if (!user) return bad(res, 401, 'Please sign in.');
 
@@ -250,6 +256,7 @@ export async function handleChat(req: Req, res: Res) {
 
 export async function handleFiles(req: Req, res: Res) {
   try {
+    await ensureSchema();
     const user = await currentUser(req);
     if (!user) return bad(res, 401, 'Please sign in.');
 
@@ -273,6 +280,7 @@ export async function handleFiles(req: Req, res: Res) {
 
 export async function handleAdmin(req: Req, res: Res) {
   try {
+    await ensureSchema();
     const user = await currentUser(req);
     if (!user) return bad(res, 401, 'Please sign in.');
     if (!user.is_owner) return bad(res, 403, 'This page is for the owner only.');

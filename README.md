@@ -140,7 +140,7 @@ agent/auth.ts             password hashing and sessions
 
 api/*.ts                  six thin files Vercel turns into /api functions
 server/index.ts           the same API as a local Express server
-db/schema.sql             the tables
+db/schema.ts              the tables, as SQL the server can run itself
 db/client.ts              the Postgres pool
 db/init.ts                creates the tables (npm run db:init)
 ```
@@ -160,7 +160,8 @@ You need Node 20+ and a free Postgres database.
    ```bash
    npm install
    cp .env.example .env      # then paste your two values into .env
-   npm run db:init           # creates the tables
+   npm run db:init           # creates the tables (optional: the server also
+                             # creates them on the first request)
    npm run dev               # API on :3001, app on :5173
    ```
 

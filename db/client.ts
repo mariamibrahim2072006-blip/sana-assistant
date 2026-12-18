@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { Pool } from 'pg';
+import { SCHEMA_SQL } from './schema';
 
 // One shared connection pool for the whole process.
 // On Vercel every serverless instance makes its own small pool,
@@ -24,4 +25,21 @@ export async function sql<T = Record<string, unknown>>(
 ): Promise<T[]> {
   const result = await pool.query(text, params);
   return result.rows as T[];
+}
+
+// The first request on a fresh database creates the tables, so a new
+// deployment works without a manual migration step.
+let schemaReady: Promise<void> | null = null;
+
+export function ensureSchema(): Promise<void> {
+  if (!schemaReady) {
+    schemaReady = pool
+      .query(SCHEMA_SQL)
+      .then(() => undefined)
+      .catch((error) => {
+        schemaReady = null;
+        throw error;
+      });
+  }
+  return schemaReady;
 }

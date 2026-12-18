@@ -1,4 +1,7 @@
--- Sana database schema. Run with: npm run db:init
+// The database schema, kept as a string so the server can create the tables
+// itself on first use (Vercel functions cannot read extra files at runtime).
+// `npm run db:init` runs the same SQL.
+export const SCHEMA_SQL = `-- Sana database schema.
 
 create table if not exists users (
   id            uuid primary key default gen_random_uuid(),
@@ -69,3 +72,4 @@ create index if not exists messages_thread_idx on messages (thread_id, id);
 create index if not exists messages_user_time_idx on messages (user_id, created_at);
 create index if not exists memories_user_idx on memories (user_id);
 create index if not exists threads_user_idx on threads (user_id, created_at desc);
+`;
