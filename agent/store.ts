@@ -236,6 +236,99 @@ export async function messagesLastHour(userId: string) {
   return Number(rows[0]?.count ?? 0);
 }
 
+// ---------- telegram ----------
+
+export async function getUserById(userId: string) {
+  const rows = await sql<User>(
+    'select id, email, name, is_owner, created_at, last_seen_at from users where id = $1',
+    [userId]
+  );
+  return rows[0] ?? null;
+}
+
+/** True the first time an update id is seen, false on a Telegram retry. */
+export async function claimTelegramUpdate(updateId: number) {
+  const rows = await sql<{ update_id: string }>(
+    'insert into telegram_updates (update_id) values ($1) on conflict do nothing returning update_id',
+    [updateId]
+  );
+  return rows.length > 0;
+}
+
+export type TelegramLink = {
+  telegram_user_id: string;
+  chat_id: string;
+  user_id: string;
+  thread_id: string | null;
+};
+
+/**
+ * Finds or creates the link between a Telegram account and a Sana user.
+ * When OWNER_EMAIL names an existing account (Mariam's web account), the bot
+ * uses that account, so the memory and the tools are the same in both places.
+ */
+export async function linkTelegramChat(telegramUserId: string, chatId: number) {
+  const existing = await sql<TelegramLink>(
+    'select telegram_user_id::text, chat_id::text, user_id, thread_id from telegram_users where telegram_user_id = $1',
+    [telegramUserId]
+  );
+  if (existing[0]) return existing[0];
+
+  const ownerEmail = (process.env.OWNER_EMAIL ?? '').toLowerCase();
+  let user: User | null = ownerEmail ? await findUserByEmail(ownerEmail) : null;
+
+  if (!user) {
+    const rows = await sql<User>(
+      `insert into users (email, name, password_hash, is_owner)
+       values ($1, $2, $3, false)
+       on conflict (email) do update set name = excluded.name
+       returning id, email, name, is_owner, created_at, last_seen_at`,
+      [`telegram-${telegramUserId}@sana.local`, 'Mariam', 'telegram-only-account']
+    );
+    user = rows[0] ?? null;
+  }
+
+  if (!user) throw new Error('Could not create the account for this chat.');
+  const thread = await createThread(user.id, 'Telegram');
+  const rows = await sql<TelegramLink>(
+    `insert into telegram_users (telegram_user_id, chat_id, user_id, thread_id)
+     values ($1, $2, $3, $4)
+     on conflict (telegram_user_id) do update set chat_id = excluded.chat_id
+     returning telegram_user_id::text, chat_id::text, user_id, thread_id`,
+    [telegramUserId, chatId, user.id, thread.id]
+  );
+  return rows[0];
+}
+
+/** The thread this Telegram chat writes to, created on first use. */
+export async function telegramThread(telegramUserId: string) {
+  const rows = await sql<TelegramLink>(
+    'select telegram_user_id::text, chat_id::text, user_id, thread_id from telegram_users where telegram_user_id = $1',
+    [telegramUserId]
+  );
+  const link = rows[0];
+  if (!link) throw new Error('This chat is not linked yet.');
+  if (link.thread_id) return link.thread_id;
+
+  const thread = await createThread(link.user_id, 'Telegram');
+  await sql('update telegram_users set thread_id = $2 where telegram_user_id = $1', [telegramUserId, thread.id]);
+  return thread.id;
+}
+
+/** Starts a fresh conversation in the same chat, keeping the saved facts. */
+export async function newTelegramThread(telegramUserId: string) {
+  const rows = await sql<TelegramLink>(
+    'select telegram_user_id::text, chat_id::text, user_id, thread_id from telegram_users where telegram_user_id = $1',
+    [telegramUserId]
+  );
+  const link = rows[0];
+  if (!link) throw new Error('This chat is not linked yet.');
+
+  const thread = await createThread(link.user_id, 'Telegram');
+  await sql('update telegram_users set thread_id = $2 where telegram_user_id = $1', [telegramUserId, thread.id]);
+  return thread.id;
+}
+
 // ---------- owner dashboard ----------
 
 export async function ownerOverview() {

@@ -17,6 +17,8 @@ export type Part = {
   thoughtSignature?: string;
   functionCall?: { name: string; args: Record<string, unknown> };
   functionResponse?: { name: string; response: Record<string, unknown> };
+  // Audio in (a voice note to transcribe) and audio out (a spoken reply).
+  inlineData?: { mimeType: string; data: string };
 };
 
 export type Content = {
@@ -56,7 +58,8 @@ export async function callGemini(input: {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: input.systemText }] },
       contents: input.contents,
-      tools: [{ functionDeclarations: input.tools }],
+      // An empty tool list is not the same as no tools: Gemini rejects it.
+      ...(input.tools.length ? { tools: [{ functionDeclarations: input.tools }] } : {}),
       generationConfig: {
         temperature: 0.8,
         maxOutputTokens: 2048,

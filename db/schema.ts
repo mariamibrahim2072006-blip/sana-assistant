@@ -72,4 +72,20 @@ create index if not exists messages_thread_idx on messages (thread_id, id);
 create index if not exists messages_user_time_idx on messages (user_id, created_at);
 create index if not exists memories_user_idx on memories (user_id);
 create index if not exists threads_user_idx on threads (user_id, created_at desc);
+
+-- The Telegram side. One row links a Telegram account to the Sana user whose
+-- memory and tools it uses, and to the thread it keeps writing to.
+create table if not exists telegram_users (
+  telegram_user_id bigint primary key,
+  chat_id          bigint not null,
+  user_id          uuid not null references users(id) on delete cascade,
+  thread_id        uuid references threads(id) on delete set null,
+  created_at       timestamptz not null default now()
+);
+
+-- Telegram resends an update when a reply is slow. Each update is handled once.
+create table if not exists telegram_updates (
+  update_id   bigint primary key,
+  received_at timestamptz not null default now()
+);
 `;
