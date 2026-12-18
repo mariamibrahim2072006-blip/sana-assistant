@@ -5,3 +5,4 @@ dist
 .vercel
 *.log
 .DS_Store
+agent/telegram.testable.ts

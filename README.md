@@ -14,7 +14,12 @@ tool loop that lets the model actually do things instead of only talking.
 - **Owner dashboard.** The owner sees who signed up, when they were last active,
   their conversations and their saved facts.
 
-Live demo: (to be filled after deploy)
+Live demo: <https://sana-assistant-kappa.vercel.app>
+
+There is also a **Telegram bot**: the same assistant, the same memory and the
+same six tools, in a chat she already uses. She writes or sends a voice note;
+Sana answers with text and with a voice note in her own Egyptian Arabic. See
+[The Telegram bot](#the-telegram-bot).
 
 ---
 
@@ -142,8 +147,14 @@ agent/tools.ts            tool declarations + implementations
 agent/prompt.ts           the system prompt and memory retrieval
 agent/store.ts            every database query, in one place
 agent/auth.ts             password hashing and sessions
+agent/telegram.ts         the Telegram bot: messages in, replies out
+agent/tts.ts              text to speech (Gemini TTS, then Edge as a fallback)
+agent/ogg.ts              PCM to OGG/Opus, the format of a Telegram voice note
+tests/telegram.test.ts    the bot tested end to end with fake Telegram + Gemini
 
-api/*.ts                  six thin files Vercel turns into /api functions
+api/*.ts                  thin files Vercel turns into /api functions
+                          (chat, threads, messages, auth, files, admin,
+                          telegram, health)
 server/index.ts           the same API as a local Express server
 db/schema.ts              the tables, as SQL the server can run itself
 db/client.ts              the Postgres pool
@@ -197,8 +208,65 @@ Then add the environment variables in the Vercel project settings
 | `GEMINI_API_KEY` | your key from AI Studio |
 | `DATABASE_URL` | your Postgres connection string |
 | `OWNER_EMAIL` | the owner's email |
-| `GEMINI_MODEL` | optional, defaults to `gemini-4-hydrogen` |
+| `GEMINI_MODEL` | optional, defaults to `gemini-3-flash-preview` |
 | `ALLOW_SIGNUP` | optional, set to `false` to close sign-ups |
+| `TELEGRAM_BOT_TOKEN` | the token BotFather gives you (only for the bot) |
+| `TELEGRAM_ALLOWED_USER_IDS` | the Telegram user ids allowed to talk to the bot |
+| `TELEGRAM_WEBHOOK_SECRET` | any random string, checked on every webhook call |
+
+---
+
+## The Telegram bot
+
+She opens the bot, presses Start, and talks to it like a person: text or voice
+notes, in Arabic or English. It is the same assistant as the website, not a
+second one: it uses the same `runTurn` loop, the same six tools, the same
+`memories` table and the same persona.
+
+**One account, two doors.** The first time a Telegram chat writes to the bot,
+`linkTelegramChat` looks up the account named by `OWNER_EMAIL` and attaches the
+chat to it. So a fact saved from the website is already known in Telegram, and
+the other way round. Only the conversation thread is separate: Telegram keeps
+one thread of its own, and `/new` starts a fresh one without losing the facts.
+
+**A voice note in.** `getFile` gives a path, the file is downloaded, and the
+audio goes to Gemini inline with one instruction: transcribe exactly, in the
+same dialect. The transcript is what the agent loop receives, so the tools work
+the same as for typed text.
+
+**A voice note out.** Gemini TTS speaks the reply in Egyptian Arabic with a
+male voice, and the raw PCM it returns is packed into OGG/Opus by
+`agent/ogg.ts` (opusscript for the encoding, plus the OGG pages and their CRC).
+Telegram shows that as a real voice message with a waveform. If Gemini TTS is
+unavailable the app falls back to Microsoft Edge's free Egyptian Arabic voice,
+and if that fails too the reply still goes out as text: a voice problem never
+costs her the answer.
+
+**Only her.** `TELEGRAM_ALLOWED_USER_IDS` is the whole door policy. Anyone else
+is logged and ignored, except a private `/start`, which gets one line saying the
+bot is private so its owner can see it is alive before her id is added.
+
+**Once per message.** Telegram resends an update when a reply is slow, so every
+`update_id` is written to `telegram_updates` before any work starts and a repeat
+is dropped. The answer is a 200 even when the work failed, so Telegram does not
+retry a message that already ran.
+
+**Setting the webhook.** After the token is in the environment, one call points
+Telegram at the deployment:
+
+```bash
+curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+  -d "url=https://YOUR-DEPLOYMENT/api/telegram" \
+  -d "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
+  -d 'allowed_updates=["message","edited_message"]'
+```
+
+`GET /api/health` says whether the deployment can see its configuration and
+whether the voice encoder works there, without printing any secret. And
+`npm run test:telegram` runs the whole handler against a fake Telegram API, a
+fake Gemini and a stand-in database: text in, voice in, a repeated update, a
+stranger's message, and `/new`.
+
 
 Vercel builds the front end with Vite and turns every file in `api/` into a
 serverless function. Nothing else to configure.
