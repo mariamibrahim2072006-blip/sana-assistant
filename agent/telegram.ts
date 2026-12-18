@@ -12,7 +12,8 @@ import * as store from './store.js';
 import { speak, speakable } from './tts.js';
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? '';
-const API = `https://api.telegram.org/bot${TOKEN}`;
+const API_BASE = process.env.TELEGRAM_API_BASE || 'https://api.telegram.org';
+const API = `${API_BASE}/bot${TOKEN}`;
 
 type TelegramUser = { id: number; first_name?: string; username?: string };
 type TelegramFile = { file_id: string; duration?: number; mime_type?: string; file_size?: number };
@@ -105,7 +106,7 @@ function splitMessage(text: string, size: number): string[] {
 async function downloadFile(file: TelegramFile): Promise<{ bytes: Buffer; mimeType: string }> {
   const info = (await telegram('getFile', { file_id: file.file_id })) as { file_path?: string };
   if (!info?.file_path) throw new Error('Telegram did not return a file path.');
-  const response = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${info.file_path}`, {
+  const response = await fetch(`${API_BASE}/file/bot${TOKEN}/${info.file_path}`, {
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw new Error(`Downloading the voice note failed: ${response.status}`);
@@ -167,6 +168,11 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<Tele
 
   if (!allowed.includes(fromId)) {
     console.warn('[sana] telegram message from a user that is not allowed:', fromId);
+    // Only a private /start gets an answer, so the bot is not a megaphone for
+    // strangers, and its owner can see it is alive before the allow list is set.
+    if (message.chat.id === message.from.id && (message.text ?? '').trim().startsWith('/start')) {
+      await sendText(chatId, 'البوت ده خاص، مش متاح للاستخدام العام.').catch(() => undefined);
+    }
     return { handled: false, reason: `user ${fromId} is not on the allow list` };
   }
 
