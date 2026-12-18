@@ -68,10 +68,11 @@ async function geminiTts(text: string, language: 'ar' | 'en'): Promise<Buffer> {
       }
       const pcm = Buffer.from(part.inlineData.data, 'base64');
       const rate = rateFromMimeType(part.inlineData.mimeType);
-      // Gemini labels the audio L16, which is big-endian 16-bit PCM. Reading
-      // it as little-endian turns speech into static, so the bytes are swapped
-      // into the order the encoder expects.
-      const order = process.env.GEMINI_TTS_BYTE_ORDER ?? 'be';
+      // Gemini labels the audio L16, but what actually comes back is
+      // little-endian 16-bit PCM: reading it the other way round turns the
+      // sentence into static (checked by having the model listen to it back).
+      // GEMINI_TTS_BYTE_ORDER exists only so the other order can be tried.
+      const order = process.env.GEMINI_TTS_BYTE_ORDER ?? 'le';
       const swapped = order === 'be' ? swapBytes(pcm) : pcm;
       return rate === 24000 ? swapped : resampleTo24k(swapped, rate);
     } catch (error) {
