@@ -68,17 +68,22 @@ forever.
 ## Which model, and what it costs
 
 The model is one value: `GEMINI_MODEL` in `.env`, defaulting to
-**`gemini-4-hydrogen`**.
+**`gemini-3-flash-preview`**.
 
 Checked on the Gemini API pricing page on 18 December 2026:
 
-- **Gemini 4 Hydrogen** is the strongest model that is free: input and output
-  are free of charge on the free tier, with a 1M-token context window. Google
-  describes it as the model for everyday coding and agentic workflows.
-- **Gemini 4 Carbon** (strongest reasoning) and **Gemini 4 Neon** are **not**
-  available on the free tier.
-- **Gemini 3.1 Pro Preview** is also paid only. **Gemini 3.8 Flash** and the
-  Flash-Lite models are free but less capable.
+- **Gemini 4 Hydrogen** is the strongest model that is free on paper (free
+  input and output, 1M context). In testing with this project's free key it did
+  not answer on the `generateContent` API at all: the request hung until it
+  timed out. The same happened with **Gemini 3.8 Flash**. Those newer models are
+  served through Google's newer Interactions API, which this project does not
+  use yet, so they are not the default here.
+- **Gemini 4 Carbon** and **Gemini 4 Neon** are paid only. **Gemini 3.1 Pro
+  Preview** returned a 429 (rate limit) on the free tier.
+- **`gemini-3-flash-preview`** answered in under a second and is free, so it is
+  the default. `gemini-3.1-flash-lite` also works if you want something cheaper.
+- To move to the Interactions API later, change `agent/gemini.ts` only: the rest
+  of the app does not care which model or endpoint answers.
 
 Free-tier notes:
 

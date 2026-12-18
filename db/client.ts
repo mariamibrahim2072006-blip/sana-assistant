@@ -33,13 +33,21 @@ let schemaReady: Promise<void> | null = null;
 
 export function ensureSchema(): Promise<void> {
   if (!schemaReady) {
-    schemaReady = pool
-      .query(SCHEMA_SQL)
-      .then(() => undefined)
-      .catch((error) => {
-        schemaReady = null;
-        throw error;
-      });
+    schemaReady = (async () => {
+      // A lock on one connection stops two cold function instances from
+      // creating the same table at the same moment.
+      const client = await pool.connect();
+      try {
+        await client.query('select pg_advisory_lock(918273645)');
+        await client.query(SCHEMA_SQL);
+      } finally {
+        await client.query('select pg_advisory_unlock(918273645)').catch(() => undefined);
+        client.release();
+      }
+    })().catch((error) => {
+      schemaReady = null;
+      throw error;
+    });
   }
   return schemaReady;
 }

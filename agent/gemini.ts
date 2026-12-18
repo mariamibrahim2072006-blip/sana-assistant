@@ -2,9 +2,11 @@
 // receives is visible in one place instead of hidden inside an SDK.
 
 const API_KEY = process.env.GEMINI_API_KEY;
-// The model lives in one place. gemini-4-hydrogen is the strongest model on
-// the free tier right now (Gemini 4 Carbon and Neon are paid only).
-export const MODEL = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+// The model lives in one place, so it can be swapped with one env value.
+// gemini-3-flash-preview is the strongest free model that answers reliably on
+// the generateContent API. The Gemini 4 models are served through the newer
+// Interactions API and do not respond on generateContent.
+export const MODEL = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
 // GEMINI_BASE_URL exists so the app can be pointed at a local fake model
 // while testing. In normal use it is not set.
 const BASE_URL = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta';
@@ -48,6 +50,7 @@ export async function callGemini(input: {
   }
 
   const response = await fetch(`${BASE_URL}/models/${MODEL}:generateContent?key=${API_KEY}`, {
+    signal: AbortSignal.timeout(45_000),
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
