@@ -3,7 +3,7 @@
   "functions": {
     "api/*.ts": {
       "maxDuration": 60,
-      "includeFiles": "node_modules/opusscript/build/opusscript_native_wasm.wasm"
+      "includeFiles": "node_modules/@evan/opus/**"
     }
   }
 }

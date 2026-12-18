@@ -2,22 +2,22 @@
 // shows as a real voice message (waveform and all).
 //
 // Two pieces:
-//  - Opus encoding, with the pure-JS encoder in opusscript. It ships two
-//    builds: a WebAssembly one (fast, but it reads a .wasm file next to itself
-//    at runtime, so the file has to be bundled with the function) and a
-//    JavaScript one (slower, nothing to load). The wasm build is tried first
-//    and the JavaScript build is the fallback, so a missing file costs speed,
-//    never the reply.
+//  - Opus encoding, with @evan/opus. It uses a native binding when one loads
+//    and falls back to WebAssembly otherwise, so it works on a laptop and in a
+//    serverless function. (The first library tried here, opusscript, encoded
+//    the audio but gave back static: a known signal came out of it with a
+//    correlation of 0.006. This one returns 0.998, which is the codec's
+//    look-ahead delay and nothing else.)
 //  - The OGG container: a BOS page with OpusHead, a page with OpusTags, then
 //    one page per audio packet. The CRC is the OGG one (poly 0x04C11DB7,
 //    not reflected, no final xor).
 
-import OpusScript from 'opusscript';
+import { Encoder } from '@evan/opus';
 
 const SAMPLE_RATE = 24000;
 const FRAME_SAMPLES = 480; // 20 ms at 24 kHz
 const GRANULE_PER_FRAME = 960; // OGG counts samples at 48 kHz
-const PRE_SKIP = 312;
+const PRE_SKIP = 312; // the codec's look-ahead, in 48 kHz samples
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -112,8 +112,16 @@ export function resampleTo24k(pcm: Buffer, fromRate: number): Buffer {
   return out;
 }
 
-function encodePages(pcm: Buffer, useWasm: boolean): Buffer {
-  const encoder = new OpusScript(SAMPLE_RATE, 1, OpusScript.Application.AUDIO, { wasm: useWasm });
+/**
+ * Encodes 16-bit little-endian mono PCM at 24 kHz into OGG/Opus bytes that
+ * Telegram accepts as a voice message.
+ */
+export function pcmToOggOpus(pcm: Buffer): Buffer {
+  if (!pcm.length) throw new Error('No audio to encode.');
+
+  const encoder = new Encoder({ channels: 1, sample_rate: SAMPLE_RATE, application: 'audio' });
+  encoder.bitrate = 32000;
+
   const serial = (Math.random() * 0xffffffff) >>> 0;
   const pages: Buffer[] = [];
   let sequence = 0;
@@ -121,48 +129,27 @@ function encodePages(pcm: Buffer, useWasm: boolean): Buffer {
   pages.push(page({ headerType: 0x02, granule: 0, serial, sequence: sequence++, packets: [opusHead(1)] }));
   pages.push(page({ headerType: 0x00, granule: 0, serial, sequence: sequence++, packets: [opusTags()] }));
 
-  try {
-    encoder.setBitrate(32000);
-    const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.length / 2));
-    let granule = 0;
+  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.length / 2));
+  let granule = 0;
 
-    for (let offset = 0; offset < samples.length; offset += FRAME_SAMPLES) {
-      const frame = new Uint16Array(FRAME_SAMPLES);
-      for (let i = 0; i < FRAME_SAMPLES; i++) {
-        frame[i] = (samples[offset + i] ?? 0) & 0xffff;
-      }
-      const packet = encoder.encode(frame as unknown as Buffer, FRAME_SAMPLES);
-      granule += GRANULE_PER_FRAME;
-      const last = offset + FRAME_SAMPLES >= samples.length;
-      pages.push(
-        page({
-          headerType: last ? 0x04 : 0x00,
-          granule,
-          serial,
-          sequence: sequence++,
-          packets: [packet],
-        })
-      );
-    }
-  } finally {
-    encoder.delete();
+  for (let offset = 0; offset < samples.length; offset += FRAME_SAMPLES) {
+    const frame = new Int16Array(FRAME_SAMPLES);
+    frame.set(samples.subarray(offset, offset + FRAME_SAMPLES));
+    const packet = Buffer.from(encoder.encode(frame));
+    granule += GRANULE_PER_FRAME;
+    const last = offset + FRAME_SAMPLES >= samples.length;
+    pages.push(
+      page({
+        headerType: last ? 0x04 : 0x00,
+        granule,
+        serial,
+        sequence: sequence++,
+        packets: [packet],
+      })
+    );
   }
 
   return Buffer.concat(pages);
-}
-
-/**
- * Encodes 16-bit little-endian mono PCM at 24 kHz into OGG/Opus bytes that
- * Telegram accepts as a voice message.
- */
-export function pcmToOggOpus(pcm: Buffer): Buffer {
-  if (!pcm.length) throw new Error('No audio to encode.');
-  try {
-    return encodePages(pcm, true);
-  } catch (error) {
-    console.warn('[sana] wasm opus encoder unavailable, using the JavaScript one:', error instanceof Error ? error.message : error);
-    return encodePages(pcm, false);
-  }
 }
 
 /** Reads the sample rate out of a Gemini audio mime type, defaulting to 24 kHz. */
