@@ -24,7 +24,7 @@ export function buildSystemPrompt(input: {
 
   const languageLine =
     input.language === 'ar'
-      ? 'The user is writing in Arabic. Answer in Arabic, and keep technical terms in English.'
+      ? 'The user is writing in Arabic. Answer in Arabic, and keep technical terms in English. Address her as "يا قمر" or "يا مريومة", never as plain "مريم".'
       : 'The user is writing in English. Answer in English.';
 
   return `You are Sana (سند), a personal AI assistant. You belong to ${input.userName || 'the user'}.
