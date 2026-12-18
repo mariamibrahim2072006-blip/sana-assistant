@@ -65,6 +65,52 @@ forever.
 
 ---
 
+## Which model, and what it costs
+
+The model is one value: `GEMINI_MODEL` in `.env`, defaulting to
+**`gemini-4-hydrogen`**.
+
+Checked on the Gemini API pricing page on 18 December 2026:
+
+- **Gemini 4 Hydrogen** is the strongest model that is free: input and output
+  are free of charge on the free tier, with a 1M-token context window. Google
+  describes it as the model for everyday coding and agentic workflows.
+- **Gemini 4 Carbon** (strongest reasoning) and **Gemini 4 Neon** are **not**
+  available on the free tier.
+- **Gemini 3.1 Pro Preview** is also paid only. **Gemini 3.8 Flash** and the
+  Flash-Lite models are free but less capable.
+
+Free-tier notes:
+
+- Google lists the exact requests-per-minute and requests-per-day limits for
+  your own project inside AI Studio, because they depend on the project. The
+  app also caps each account at 60 messages per hour.
+- On the free tier Google may use your prompts to improve their products.
+  That is another reason not to paste secrets into the chat.
+- To swap models, change `GEMINI_MODEL` (for example to `gemini-3.8-flash`).
+  Nothing else in the code changes.
+
+---
+
+## How the memory works
+
+There is no hidden magic: memory is a table and a retrieval step.
+
+1. When the assistant decides something is worth keeping, it calls
+   `save_memory`, and one row goes into the `memories` table with the user id.
+2. On every new message the server loads two sets of facts: the 25 most recent,
+   and up to 10 whose text matches words from the new message
+   (`agent/prompt.ts` and `searchMemories` in `agent/store.ts`).
+3. Those facts are pasted into the system prompt under "Saved facts about this
+   user", so the model can answer from them even months later.
+4. The model can also call `search_memory` itself when it needs to look further
+   back.
+
+Conversation history works the same way: the last 30 messages of the thread are
+loaded and sent with the new message, so the thread stays coherent.
+
+---
+
 ## Every file, one line each
 
 ```
@@ -145,7 +191,8 @@ Then add the environment variables in the Vercel project settings
 | `GEMINI_API_KEY` | your key from AI Studio |
 | `DATABASE_URL` | your Postgres connection string |
 | `OWNER_EMAIL` | the owner's email |
-| `GEMINI_MODEL` | optional, defaults to `gemini-2.5-flash` |
+| `GEMINI_MODEL` | optional, defaults to `gemini-4-hydrogen` |
+| `ALLOW_SIGNUP` | optional, set to `false` to close sign-ups |
 
 Vercel builds the front end with Vite and turns every file in `api/` into a
 serverless function. Nothing else to configure.
@@ -165,6 +212,27 @@ Three small edits, all in `agent/tools.ts`:
 
 That is the whole contract. The loop in `agent/agent.ts` picks it up
 automatically, and the UI shows the call without any change.
+
+---
+
+## How to explain it out loud
+
+A short version you can say in an interview:
+
+> "It is a chat app with an agent loop. The browser sends the message to a
+> serverless function, which loads the last 30 messages of the thread plus the
+> facts saved about the user, and sends all of that to Gemini with a list of
+> tool definitions. If the model wants a tool, the server runs it, writes the
+> result to Postgres, and sends it back to the model, up to six rounds. When the
+> model answers with text, that is saved and returned. The UI shows every tool
+> call so nothing is hidden. Memory is a table plus a retrieval step, not a
+> vector database. Accounts are sessions in Postgres with httpOnly cookies, and
+> the owner dashboard is the same data filtered by an owner flag the server
+> checks."
+
+The three ideas worth naming: **a tool-calling loop**, **retrieval over stored
+facts**, and **the server owns the authority** (the browser never sees the API
+key, and the owner check happens on the server, not in the UI).
 
 ---
 

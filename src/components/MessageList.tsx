@@ -116,7 +116,14 @@ export default function MessageList(props: {
         <div className="hero-avatar">
           <SanaAvatar state="idle" size={84} />
         </div>
-        {t.empty}
+        <p>{t.empty}</p>
+        <ul className="capabilities">
+          <li>fetch_web_page</li>
+          <li>save_memory</li>
+          <li>search_memory</li>
+          <li>create_reminder</li>
+          <li>write_file</li>
+        </ul>
       </div>
     );
   }

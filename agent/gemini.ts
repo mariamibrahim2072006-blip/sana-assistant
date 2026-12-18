@@ -2,8 +2,12 @@
 // receives is visible in one place instead of hidden inside an SDK.
 
 const API_KEY = process.env.GEMINI_API_KEY;
-export const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
+// The model lives in one place. gemini-4-hydrogen is the strongest model on
+// the free tier right now (Gemini 4 Carbon and Neon are paid only).
+export const MODEL = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+// GEMINI_BASE_URL exists so the app can be pointed at a local fake model
+// while testing. In normal use it is not set.
+const BASE_URL = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta';
 
 export type Part = {
   text?: string;

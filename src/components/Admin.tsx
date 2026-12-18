@@ -88,8 +88,6 @@ export default function Admin(props: { lang: Lang; onBack: () => void }) {
         ← {t.backToChat}
       </button>
 
-      <h2>{t.admin}</h2>
-
       <div className="stat-row">
         <div className="stat">
           <div className="stat-number">{overview.totals.users}</div>
